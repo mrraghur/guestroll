@@ -26,8 +26,11 @@ export interface UploadItem {
   video: boolean;
   status: UploadStatus;
   progress: number;
+  bytesUploaded: number;
+  bytesTotal: number;
   /** API error code (`too_large`, `quota_reached`…), translated by the UI. */
   error?: string;
+  errorDetail?: string;
 }
 
 // Big enough to keep detail for prints, small enough to upload over a crowded
@@ -41,6 +44,11 @@ const DURATION_SLACK_MS = 1_000;
 
 class Refused extends Error {}
 
+function appPath(path: string): string {
+  const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
+  return base && path.startsWith("/") && !path.startsWith(`${base}/`) ? `${base}${path}` : path;
+}
+
 async function compress(file: File): Promise<File> {
   try {
     const { default: imageCompression } = await import("browser-image-compression");
@@ -52,7 +60,8 @@ async function compress(file: File): Promise<File> {
       // request to a third party from every guest. Compression runs in the page.
       useWebWorker: false,
       fileType: "image/jpeg",
-      preserveExif: false,
+      // Keep capture time, GPS coordinates and camera details for the admin EXIF view.
+      preserveExif: true,
     });
   } catch {
     // Browsers that can't decode the file (HEIC on desktop Chrome…) send the
@@ -64,31 +73,32 @@ async function compress(file: File): Promise<File> {
 /** A photo goes as a form; a video as its poster then itself (see lib/video/receive.ts). */
 type Payload = { photo: File } | { video: File; poster: Blob };
 
-function send(url: string, payload: Payload, challengeId: string | null, onProgress: (ratio: number) => void): Promise<PhotoDto> {
+function send(url: string, payload: Payload, challengeId: string | null, onProgress: (ratio: number, loaded: number, total: number) => void): Promise<PhotoDto> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
+    const endpoint = appPath(url);
     let body: FormData | Blob;
     if ("photo" in payload) {
       body = new FormData();
       body.append("photo", payload.photo, payload.photo.name || "photo.jpg");
       if (challengeId) body.append("challenge", challengeId);
-      xhr.open("POST", url);
+      xhr.open("POST", endpoint);
     } else {
       body = new Blob([payload.poster, payload.video]);
-      const target = new URL(url, location.origin);
+      const target = new URL(endpoint, location.origin);
       if (challengeId) target.searchParams.set("challenge", challengeId);
       xhr.open("POST", target.pathname + target.search);
       xhr.setRequestHeader("Content-Type", "application/vnd.guestroll.video");
       xhr.setRequestHeader("X-Poster-Bytes", String(payload.poster.size));
     }
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total, e.loaded, e.total);
     xhr.onload = () => {
       let json: { photo?: PhotoDto; error?: string } = {};
       try {
         json = JSON.parse(xhr.responseText);
       } catch {}
       if (xhr.status >= 200 && xhr.status < 300 && json.photo) resolve(json.photo);
-      else reject(new Error(json.error ?? "generic"));
+      else reject(new Error(json.error ?? (xhr.status === 413 ? "too_large" : xhr.status ? `http_${xhr.status}` : "generic")));
     };
     xhr.onerror = () => reject(new Error(navigator.onLine ? "generic" : "offline"));
     xhr.send(body);
@@ -149,7 +159,7 @@ export function useUploadQueue(endpoint: string, onUploaded: (photo: PhotoDto) =
     running.current = true;
     while (queue.current.length) {
       const item = queue.current.shift()!;
-      patch(item.id, { status: "compressing", error: undefined });
+      patch(item.id, { status: "compressing", error: undefined, errorDetail: undefined });
       let payload: Payload;
       try {
         payload = item.video ? await prepareVideo(item) : { photo: await preparePhoto(item) };
@@ -157,15 +167,15 @@ export function useUploadQueue(endpoint: string, onUploaded: (photo: PhotoDto) =
         // Checked on the phone, before sending 100 MB the server would refuse.
         const code = error instanceof Refused ? error.message : "generic";
         void removePending(item.id);
-        patch(item.id, { status: "error", error: code });
+         patch(item.id, { status: "error", error: code, errorDetail: code.startsWith("http_") ? `HTTP ${code.slice(5)}` : undefined });
         continue;
       }
 
       for (let attempt = 1; ; attempt++) {
         await waitOnline();
-        patch(item.id, { status: "uploading", progress: 0 });
+         patch(item.id, { status: "uploading", progress: 0, bytesUploaded: 0, bytesTotal: 0 });
         try {
-          const photo = await send(item.endpoint, payload, item.challengeId, (progress) => patch(item.id, { progress }));
+          const photo = await send(item.endpoint, payload, item.challengeId, (progress, bytesUploaded, bytesTotal) => patch(item.id, { progress, bytesUploaded, bytesTotal }));
           void removePending(item.id);
           patch(item.id, { status: "done", progress: 1 });
           onUploadedRef.current(photo);
@@ -182,7 +192,7 @@ export function useUploadQueue(endpoint: string, onUploaded: (photo: PhotoDto) =
           if (PERMANENT.has(code) || attempt >= MAX_ATTEMPTS) {
             // A network that gave up stays saved for the next visit; a refusal never changes.
             if (PERMANENT.has(code)) void removePending(item.id);
-            patch(item.id, { status: "error", error: code });
+             patch(item.id, { status: "error", error: code, errorDetail: code.startsWith("http_") ? `HTTP ${code.slice(5)}` : undefined });
             break;
           }
           await wait(1_500 * attempt);
@@ -215,6 +225,8 @@ export function useUploadQueue(endpoint: string, onUploaded: (photo: PhotoDto) =
         video: isVideoFile(file),
         status: "queued",
         progress: 0,
+        bytesUploaded: 0,
+        bytesTotal: 0,
       }));
       // Saved before anything is sent: closing the page from here on loses nothing.
       for (const item of added) {
@@ -238,7 +250,7 @@ export function useUploadQueue(endpoint: string, onUploaded: (photo: PhotoDto) =
         pending.map<UploadItem>((p) => {
           const file = new File([p.file], p.name || "photo.jpg", { type: p.file.type });
           const video = isVideoFile(file);
-          return { id: p.id, file, endpoint: p.endpoint, resumed: true, challengeId: p.challengeId, filter: p.filter, preview: video ? "" : URL.createObjectURL(file), video, status: "queued", progress: 0 };
+           return { id: p.id, file, endpoint: p.endpoint, resumed: true, challengeId: p.challengeId, filter: p.filter, preview: video ? "" : URL.createObjectURL(file), video, status: "queued", progress: 0, bytesUploaded: 0, bytesTotal: 0 };
         }),
       );
     })();
@@ -251,7 +263,7 @@ export function useUploadQueue(endpoint: string, onUploaded: (photo: PhotoDto) =
     (id: string) => {
       const item = items.find((i) => i.id === id);
       if (!item) return;
-      patch(id, { status: "queued", error: undefined, progress: 0 });
+      patch(id, { status: "queued", error: undefined, errorDetail: undefined, progress: 0, bytesUploaded: 0, bytesTotal: 0 });
       queue.current.push(item);
       void run();
     },

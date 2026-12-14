@@ -13,6 +13,7 @@ import { GuestContactCard } from "./GuestContactCard";
 import { Lightbox } from "./Lightbox";
 import { NamePrompt } from "./NamePrompt";
 import { PhotoGrid } from "./PhotoGrid";
+import { PhotoStrip } from "./PhotoStrip";
 
 interface GuestAppProps {
   event: PublicEvent;
@@ -44,6 +45,8 @@ export function GuestApp({ event, guestName, initialPhotos, initialCursor, close
   const [open, setOpen] = useState<number | null>(null);
   // The shared album: loaded the first time the guest opens it.
   const [view, setView] = useState<"mine" | "all">("mine");
+  const [sort, setSort] = useState<"uploaded" | "taken">("uploaded");
+  const [layout, setLayout] = useState<"grid" | "strip">("grid");
   const [album, setAlbum] = useState<{ photos: PhotoDto[]; cursor: number | null } | null>(null);
   // From the photos loaded so far: a guest with hundreds of photos may see a tick appear only after "Load more".
   const doneChallenges = useMemo(() => new Set(photos.map((p) => p.challengeId).filter((id): id is string => Boolean(id))), [photos]);
@@ -114,7 +117,11 @@ export function GuestApp({ event, guestName, initialPhotos, initialCursor, close
     }
   }
 
-  const shown = view === "all" ? (album?.photos ?? []) : photos;
+  const shown = useMemo(() => {
+    const source = view === "all" ? (album?.photos ?? []) : photos;
+    if (sort === "uploaded") return source;
+    return [...source].sort((a, b) => (b.takenAt ? Date.parse(b.takenAt) : b.createdAt) - (a.takenAt ? Date.parse(a.takenAt) : a.createdAt));
+  }, [album?.photos, photos, sort, view]);
   const shownCursor = view === "all" ? (album?.cursor ?? null) : cursor;
 
   if (askName) {
@@ -153,7 +160,7 @@ export function GuestApp({ event, guestName, initialPhotos, initialCursor, close
           </p>
         </div>
 
-        {event.albumShared && (
+         {event.albumShared && (
           <SegmentedControl
             role="tabs"
             name={t("guest.albumTitle")}
@@ -162,13 +169,16 @@ export function GuestApp({ event, guestName, initialPhotos, initialCursor, close
             onChange={showView}
             label={(v) => (v === "mine" ? t("guest.yourPhotos") : t("guest.albumTitle"))}
           />
-        )}
+         )}
+
+         <SegmentedControl name="Photo order" value={sort} options={["uploaded", "taken"] as const} onChange={setSort} label={(value) => (value === "uploaded" ? "Uploaded" : "Taken")} />
+         <SegmentedControl name="Photo view" value={layout} options={["grid", "strip"] as const} onChange={setLayout} label={(value) => (value === "grid" ? "Grid" : "Strip")} />
 
         {shown.length === 0 ? (
           <EmptyState>{view === "all" ? (loadingMore ? t("common.loading") : t("guest.emptyAlbum")) : t("guest.emptyMine")}</EmptyState>
         ) : (
           <>
-            <PhotoGrid photos={shown} onOpen={setOpen} />
+             {layout === "grid" ? <PhotoGrid photos={shown} onOpen={setOpen} /> : <PhotoStrip photos={shown} onOpen={setOpen} />}
             {view === "mine" && <p className="text-sm text-ink-muted">{t("guest.deleteHint")}</p>}
           </>
         )}

@@ -6,6 +6,10 @@ import { useT } from "@/components/I18nProvider";
 import { errorText } from "@/lib/i18n/errors";
 import type { UploadItem } from "./useUploadQueue";
 
+function megabytes(bytes: number): string {
+  return `${(bytes / 1024 / 1024).toFixed(bytes >= 10 * 1024 * 1024 ? 0 : 1)} MB`;
+}
+
 interface UploadTrayProps {
   items: UploadItem[];
   onRetry: (id: string) => void;
@@ -50,17 +54,18 @@ export function UploadTray({ items, onRetry, onDismiss }: UploadTrayProps) {
                 </button>
               </span>
             ) : (
-              <span className="absolute inset-x-1.5 bottom-1.5 h-1 bg-white/70">
+              <span className="absolute inset-x-1.5 bottom-1.5 h-1.5 bg-white/70" title={`${Math.round(item.progress * 100)}%`}>
                 <span className="block h-full bg-ink transition-[width]" style={{ width: `${Math.max(Math.round(item.progress * 100), 4)}%` }} />
               </span>
             )}
+            {item.status === "uploading" && item.bytesTotal > 0 && <span className="absolute inset-x-1.5 -bottom-5 text-center text-[10px] font-medium text-ink-muted">{megabytes(item.bytesUploaded)} / {megabytes(item.bytesTotal)}</span>}
           </li>
         ))}
       </ul>
       {active > 0 && <p className="text-sm text-ink-muted">{t(items.some((i) => i.resumed && i.status !== "done" && i.status !== "error") ? "guest.resumed" : "guest.uploading", { n: active })}</p>}
-      {failed && (
+       {failed && (
         <p role="alert" className="text-sm font-medium text-danger">
-          {errorText(t, failed.error)}
+          {errorText(t, failed.error)}{failed.errorDetail ? ` (${failed.errorDetail})` : ""} · {failed.file.name}
         </p>
       )}
     </section>
