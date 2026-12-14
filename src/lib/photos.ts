@@ -11,6 +11,8 @@ export interface PhotoDto {
   id: string;
   width: number;
   height: number;
+  exif?: string | null;
+  takenAt?: string | null;
   guestName: string | null;
   status: PhotoRow["status"];
   mine: boolean;
@@ -31,6 +33,16 @@ export interface PhotoDto {
  * (`eventBlurThreshold`); without it, no photo is flagged.
  */
 export function toPhotoDto(photo: PhotoRow, viewer: Pick<Viewer, "admin" | "guestId">, blurryBelow?: number): PhotoDto {
+  let takenAt: string | null = null;
+  if (photo.exif) {
+    try {
+      const metadata = JSON.parse(photo.exif) as Record<string, unknown>;
+      const value = metadata.DateTimeOriginal ?? metadata.CreateDate ?? metadata.DateTimeDigitized;
+      if (typeof value === "string") takenAt = value;
+    } catch {
+      // Ignore malformed optional metadata.
+    }
+  }
   return {
     id: photo.id,
     width: photo.width,
@@ -49,6 +61,7 @@ export function toPhotoDto(photo: PhotoRow, viewer: Pick<Viewer, "admin" | "gues
           duplicateOf: photo.duplicateOf,
         }
       : {}),
+    takenAt,
     createdAt: photo.createdAt,
   };
 }
@@ -57,12 +70,13 @@ export function getPhoto(id: string): PhotoRow | undefined {
   return getDb().select().from(photos).where(eq(photos.id, id)).get();
 }
 
-type NewPhoto = Omit<PhotoRow, "downloads" | "createdAt" | "favorite" | "challengeId" | "spotId" | "sharpness" | "hash" | "duplicateOf" | "mediaType" | "durationMs"> & {
+type NewPhoto = Omit<PhotoRow, "downloads" | "createdAt" | "favorite" | "challengeId" | "spotId" | "sharpness" | "hash" | "duplicateOf" | "mediaType" | "durationMs" | "exif"> & {
   mediaType?: PhotoRow["mediaType"];
   durationMs?: number | null;
   challengeId?: string | null;
   spotId?: string | null;
   analysis?: Analysis;
+  exif?: string | null;
 };
 
 /** With an analysis, the photo is checked against the event's earlier ones for a duplicate. */

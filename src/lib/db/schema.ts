@@ -73,6 +73,8 @@ export const photos = sqliteTable(
     guestName: text("guest_name"),
     width: integer("width").notNull(),
     height: integer("height").notNull(),
+    /** Sanitized EXIF fields captured before image re-encoding; admin-only. */
+    exif: text("exif"),
     bytes: integer("bytes").notNull(),
     /**
      * Null for a photo. For a video, its container: the `original` file is then

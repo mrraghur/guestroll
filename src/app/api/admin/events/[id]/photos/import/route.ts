@@ -49,8 +49,9 @@ export async function POST(request: Request, { params }: RouteContext<"/api/admi
       guestId: `host:${admin.id}`,
       guestName: credit || admin.name || null,
       width: processed.width,
-      height: processed.height,
-      bytes: processed.files.original.length,
+       height: processed.height,
+       exif: processed.exif,
+       bytes: processed.files.original.length,
       status: "visible",
       analysis: processed.analysis,
     });

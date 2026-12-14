@@ -1,5 +1,6 @@
 import "server-only";
 import sharp from "sharp";
+import exifr from "exifr";
 import { fileTypeFromBuffer } from "file-type";
 import { config } from "@/lib/config";
 import { analyze, type Analysis } from "./analysis";
@@ -14,6 +15,24 @@ export interface ProcessedPhoto {
   width: number;
   height: number;
   analysis: Analysis;
+  exif: string | null;
+}
+
+/** Keep EXIF useful for hosts without retaining arbitrary/binary metadata. */
+async function readExif(input: Buffer): Promise<string | null> {
+  try {
+    // Parse all supported metadata blocks: this includes DateTimeOriginal and GPS.
+    const value = await exifr.parse(input, { translateValues: true });
+    if (!value || typeof value !== "object") return null;
+    const clean = Object.fromEntries(
+      Object.entries(value)
+        .filter(([key, entry]) => !/thumbnail|makernote|binary/i.test(key) && typeof entry !== "function")
+        .slice(0, 250),
+    );
+    return Object.keys(clean).length ? JSON.stringify(clean) : null;
+  } catch {
+    return null;
+  }
 }
 
 // The prebuilt sharp binaries can't decode HEVC-based HEIC (patent licensing),
@@ -80,6 +99,7 @@ async function open(input: Buffer): Promise<ReturnType<typeof sharp>> {
  */
 export function processPhoto(input: Buffer): Promise<ProcessedPhoto> {
   return withSlot(async () => {
+    const exif = await readExif(input);
     let base: ReturnType<typeof sharp>;
     try {
       base = (await open(input)).rotate();
@@ -102,6 +122,7 @@ export function processPhoto(input: Buffer): Promise<ProcessedPhoto> {
       width: original.info.width,
       height: original.info.height,
       analysis,
+      exif,
     };
   });
 }

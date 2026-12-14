@@ -9,6 +9,7 @@ import { Button, buttonClass, EmptyState, SegmentedControl, Select } from "@/com
 import type { Challenge } from "@/lib/challenges";
 import { api } from "@/lib/client/api";
 import { ImportPhotos } from "./ImportPhotos";
+import { ExifPanel } from "./ExifPanel";
 import { SelectionBar, type BulkAction } from "./SelectionBar";
 import { useAdminPhotos, type PhotoFilter } from "./useAdminPhotos";
 
@@ -28,6 +29,7 @@ export function ModerationPanel({ eventId, pendingCount, challenges = [], spots 
   // video is approved once watched, never on its poster alone.
   const [watched, setWatched] = useState<ReadonlySet<string>>(new Set());
   const [unwatched, setUnwatched] = useState(0);
+  const [exifPhoto, setExifPhoto] = useState<string | null>(null);
 
   const play = (index: number | null) => {
     setPlaying(index);
@@ -146,7 +148,7 @@ export function ModerationPanel({ eventId, pendingCount, challenges = [], spots 
           {t(filter === "favorites" ? "admin.moderation.noFavorites" : filter === "blurry" ? "admin.moderation.noBlurry" : filter === "duplicates" ? "admin.moderation.noDuplicates" : "admin.moderation.empty")}
         </EmptyState>
       ) : (
-        <PhotoGrid photos={photos} selected={selected} onToggle={toggle} onPlay={play} variant="sheet" />
+         <PhotoGrid photos={photos} selected={selected} onToggle={toggle} onPlay={play} onInfo={setExifPhoto} showGuestName variant="sheet" />
       )}
 
       {cursor !== null && (
@@ -158,6 +160,7 @@ export function ModerationPanel({ eventId, pendingCount, challenges = [], spots 
       )}
 
       {playing !== null && <Lightbox photos={photos} index={playing} onIndex={play} canDownload={() => true} />}
+      {exifPhoto && <ExifPanel photoId={exifPhoto} onClose={() => setExifPhoto(null)} />}
 
       <SelectionBar count={selected.size} busy={busy} onAction={act} onClear={() => setSelected(new Set())} />
     </div>

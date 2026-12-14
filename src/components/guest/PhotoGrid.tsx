@@ -1,13 +1,13 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- photos come from an auth-checked route, not a static asset */
-import { Clock, Copy, Focus, Play, Star } from "lucide-react";
+import { Clock, Copy, Focus, Info, Play, Star } from "lucide-react";
 import { useT } from "@/components/I18nProvider";
 import { cn } from "@/components/ui";
 import type { PhotoDto } from "@/lib/photos";
 
 export const mediaUrl = (id: string, variant: "thumb" | "display" | "original" | "play", download = false) =>
-  `/api/media/${id}?v=${variant}${download ? "&download=1" : ""}`;
+  `${process.env.NEXT_PUBLIC_BASE_PATH || ""}/api/media/${id}?v=${variant}${download ? "&download=1" : ""}`;
 
 /** `0:42`, `1:05`: a clip is never long enough to need hours. */
 export function formatDuration(ms: number): string {
@@ -22,12 +22,15 @@ interface PhotoGridProps {
   onToggle?: (id: string) => void;
   /** With `onToggle`, where a click selects: a video then gets its own play button. */
   onPlay?: (index: number) => void;
+  onInfo?: (id: string) => void;
+  /** Admin contact sheets can show who uploaded each photo. */
+  showGuestName?: boolean;
   /** `prints`: white-bordered prints for guests. `sheet`: a tight contact sheet for admins. */
   variant?: "prints" | "sheet";
   className?: string;
 }
 
-export function PhotoGrid({ photos, onOpen, selected, onToggle, onPlay, variant = "prints", className }: PhotoGridProps) {
+export function PhotoGrid({ photos, onOpen, selected, onToggle, onPlay, onInfo, showGuestName = false, variant = "prints", className }: PhotoGridProps) {
   const t = useT();
   const sheet = variant === "sheet";
   return (
@@ -77,6 +80,17 @@ export function PhotoGrid({ photos, onOpen, selected, onToggle, onPlay, variant 
                 <Star className="size-3.5 fill-current" aria-label={t("admin.moderation.favorite")} />
               </span>
             )}
+            {onInfo && (
+              <button
+                type="button"
+                onClick={(event) => { event.stopPropagation(); onInfo(photo.id); }}
+                className="absolute top-1 left-1 grid size-6 place-items-center rounded-full bg-surface/90 text-ink shadow-sm hover:bg-surface focus-visible:outline-2 focus-visible:outline-ink"
+                title="EXIF data"
+                aria-label="EXIF data"
+              >
+                <Info className="size-3.5" aria-hidden />
+              </button>
+            )}
             {(photo.blurry || photo.duplicateOf) && (
               <span className="pointer-events-none absolute right-1 bottom-1 flex gap-1">
                 {photo.blurry && (
@@ -98,6 +112,12 @@ export function PhotoGrid({ photos, onOpen, selected, onToggle, onPlay, variant 
               >
                 <Clock className="size-3.5" aria-label={t("guest.pendingReview")} />
               </span>
+            )}
+            {showGuestName && (
+              <div className="px-1 py-1 text-xs text-ink-muted">
+                <p className="truncate" title={photo.guestName ?? t("admin.anonymous")}>{photo.guestName ?? t("admin.anonymous")}</p>
+                {photo.takenAt && <p className="truncate" title={photo.takenAt}>{new Date(photo.takenAt).toLocaleString()}</p>}
+              </div>
             )}
           </li>
         );
