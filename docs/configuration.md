@@ -109,11 +109,11 @@ provider.
 
 | Variable | Default | Description |
 |---|---|---|
-| `MAX_UPLOAD_MB` | `25` | Largest accepted photo. Phones resize before sending, so most uploads weigh 1–4 MB. Raise your reverse proxy's body limit above this. |
+| `MAX_UPLOAD_MB` | `100` | Largest accepted photo. Phones resize before sending, so most uploads weigh 1–4 MB. Raise your reverse proxy's body limit above this. |
 | `MAX_IMAGE_MEGAPIXELS` | `80` | Images above this are refused before decoding, which protects memory from "decompression bombs". |
 | `MAX_VIDEO_MB` | `200` | Largest accepted video, for events that take videos. Videos are kept as filmed, never re-encoded: a phone films about 2 MB a second in 1080p, 6 in 4K. Raise your reverse proxy's body limit above this too. |
 | `MAX_VIDEO_SECONDS` | `60` | Longest accepted video. Checked on the phone before sending, and again by the server. |
-| `DEFAULT_CAPTURE_MODE` | `camera` | Capture mode preselected for new events: `camera`, `picker` or `both`. |
+| `DEFAULT_CAPTURE_MODE` | `both` | Capture mode preselected for new events: `camera`, `picker` or `both`. |
 
 ## Rate limits
 
@@ -206,4 +206,3 @@ Emails wait in a queue in the database and are retried after 1, 5, 15 minutes,
 1 and 6 hours, then marked failed (Admin → Settings shows them, with a retry
 button). Set `PUBLIC_URL`: links in emails are built from it, since a
 background job has no request to read the host from.
-

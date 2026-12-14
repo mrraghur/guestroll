@@ -7,6 +7,7 @@ import { getLocale } from "@/lib/i18n/server";
 import { getTheme } from "@/lib/theme/server";
 import { DemoBanner } from "@/components/DemoBanner";
 import { nextDemoReset } from "@/lib/demo/schedule";
+import { PathPrefix } from "@/components/PathPrefix";
 
 import { baseUrl } from "@/lib/urls";
 import "./globals.css";
@@ -48,6 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={locale} className={bricolage.variable} data-theme={theme === "system" ? undefined : theme}>
       <body className="min-h-dvh">
         {config.demo.enabled && <DemoBanner nextReset={nextDemoReset()} />}
+        <PathPrefix />
         <I18nProvider locale={locale} messages={messages[locale]}>{children}</I18nProvider>
       </body>
     </html>

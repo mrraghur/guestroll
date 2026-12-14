@@ -10,6 +10,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // The public deployment is mounted behind krashy.com/eventpics.
+  // This is build-time in Next, so set NEXT_PUBLIC_BASE_PATH=/eventpics when
+  // producing that deployment. Leaving it unset keeps the app root-mounted.
+  basePath: process.env.NEXT_PUBLIC_BASE_PATH || "",
   // A production build next to a running `next dev` would replace files under it:
   // the e2e suite builds into its own folder (scripts/start.mjs reads the same variable).
   distDir: process.env.GUESTROLL_BUILD_DIR || ".next",

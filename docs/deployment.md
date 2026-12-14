@@ -87,7 +87,8 @@ server {
     server_name photos.example.com;
     # ssl_certificate / ssl_certificate_key …
 
-    client_max_body_size 30m;
+    # Slightly above the 100 MB file limit for multipart/form-data overhead.
+    client_max_body_size 110m;
 
     location / {
         proxy_pass http://127.0.0.1:3000;
