@@ -28,6 +28,17 @@ export interface PhotoDto {
   duplicateOf?: string | null;
 }
 
+function exifDate(value: unknown): string | null {
+  const date = value instanceof Date
+    ? value
+    : typeof value === "number" && Number.isFinite(value)
+      ? new Date(value)
+      : typeof value === "string"
+        ? new Date(value.replace(/^(\d{4}):(\d{2}):(\d{2})[ T]/, "$1-$2-$3T"))
+        : null;
+  return date && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
+}
+
 /**
  * `blurryBelow`: the event's threshold, when the caller lists for an admin
  * (`eventBlurThreshold`); without it, no photo is flagged.
@@ -38,7 +49,7 @@ export function toPhotoDto(photo: PhotoRow, viewer: Pick<Viewer, "admin" | "gues
     try {
       const metadata = JSON.parse(photo.exif) as Record<string, unknown>;
       const value = metadata.DateTimeOriginal ?? metadata.CreateDate ?? metadata.DateTimeDigitized;
-      if (typeof value === "string") takenAt = value;
+      takenAt = exifDate(value);
     } catch {
       // Ignore malformed optional metadata.
     }
