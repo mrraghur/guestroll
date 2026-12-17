@@ -116,7 +116,7 @@ export function PhotoGrid({ photos, onOpen, selected, onToggle, onPlay, onInfo, 
             {showGuestName && (
               <div className="px-1 py-1 text-xs text-ink-muted">
                 <p className="truncate" title={photo.guestName ?? t("admin.anonymous")}>{photo.guestName ?? t("admin.anonymous")}</p>
-                {photo.takenAt && <p className="truncate" title={photo.takenAt}>{new Date(photo.takenAt).toLocaleString()}</p>}
+                {photo.takenAt && <p className="truncate" title={photo.takenAt}>Taken: {new Date(photo.takenAt).toLocaleString()}</p>}
               </div>
             )}
           </li>
