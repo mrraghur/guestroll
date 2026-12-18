@@ -116,11 +116,13 @@ export function PhotoGrid({ photos, onOpen, selected, onToggle, onPlay, onInfo, 
             {showGuestName && (
               <div className="px-1 py-1 text-xs text-ink-muted">
                 <p className="truncate" title={photo.guestName ?? t("admin.anonymous")}>{photo.guestName ?? t("admin.anonymous")}</p>
-                {photo.takenAt && (() => {
-                  const date = new Date(photo.takenAt);
+                {(() => {
+                  const dateValue = photo.takenAt ?? photo.createdAt;
+                  const date = new Date(dateValue);
+                  const label = photo.takenAt ? "Taken" : "Uploaded";
                   return (
-                    <p className="whitespace-normal leading-tight" title={photo.takenAt}>
-                      Taken: {date.toLocaleDateString()},<br />
+                    <p className="whitespace-normal leading-tight" title={photo.takenAt ?? new Date(photo.createdAt).toISOString()}>
+                      {label}: {date.toLocaleDateString()},<br />
                       {date.toLocaleTimeString()}
                     </p>
                   );

@@ -45,7 +45,7 @@ export function GuestApp({ event, guestName, initialPhotos, initialCursor, close
   const [open, setOpen] = useState<number | null>(null);
   // The shared album: loaded the first time the guest opens it.
   const [view, setView] = useState<"mine" | "all">(event.albumShared ? "all" : "mine");
-  const [sort, setSort] = useState<"uploaded" | "taken">("uploaded");
+  const [sort, setSort] = useState<"uploaded" | "taken">("taken");
   const [layout, setLayout] = useState<"grid" | "strip">("grid");
   const [album, setAlbum] = useState<{ photos: PhotoDto[]; cursor: number | null } | null>(null);
   // From the photos loaded so far: a guest with hundreds of photos may see a tick appear only after "Load more".
