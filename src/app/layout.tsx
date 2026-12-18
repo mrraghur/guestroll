@@ -8,6 +8,7 @@ import { getTheme } from "@/lib/theme/server";
 import { DemoBanner } from "@/components/DemoBanner";
 import { nextDemoReset } from "@/lib/demo/schedule";
 import { PathPrefix } from "@/components/PathPrefix";
+import { PerformanceFooter } from "@/components/PerformanceFooter";
 
 import { baseUrl } from "@/lib/urls";
 import "./globals.css";
@@ -51,6 +52,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {config.demo.enabled && <DemoBanner nextReset={nextDemoReset()} />}
         <PathPrefix />
         <I18nProvider locale={locale} messages={messages[locale]}>{children}</I18nProvider>
+        <PerformanceFooter />
       </body>
     </html>
   );
