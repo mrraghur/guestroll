@@ -10,16 +10,8 @@ function resourceBytes(url: string): number | null {
 }
 
 export function PerformanceFooter() {
-  const [enabled, setEnabled] = useState(false);
+  const enabled = true;
   const [entry, setEntry] = useState<Entry | null>(null);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("perf") === "1") {
-      localStorage.setItem("guestroll:perf-debug", "1");
-    }
-    setEnabled(localStorage.getItem("guestroll:perf-debug") === "1");
-  }, []);
 
   useEffect(() => {
     if (!enabled) return;
