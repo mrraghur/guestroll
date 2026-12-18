@@ -44,7 +44,7 @@ export function GuestApp({ event, guestName, initialPhotos, initialCursor, close
   const [sent, setSent] = useState(sentCount);
   const [open, setOpen] = useState<number | null>(null);
   // The shared album: loaded the first time the guest opens it.
-  const [view, setView] = useState<"mine" | "all">("mine");
+  const [view, setView] = useState<"mine" | "all">(event.albumShared ? "all" : "mine");
   const [sort, setSort] = useState<"uploaded" | "taken">("uploaded");
   const [layout, setLayout] = useState<"grid" | "strip">("grid");
   const [album, setAlbum] = useState<{ photos: PhotoDto[]; cursor: number | null } | null>(null);
@@ -88,6 +88,20 @@ export function GuestApp({ event, guestName, initialPhotos, initialCursor, close
     const res = await fetch(`/api/e/${event.slug}/photos?${query}`).catch(() => null);
     return res?.ok ? ((await res.json()) as { photos: PhotoDto[]; nextCursor: number | null }) : null;
   }
+
+  useEffect(() => {
+    if (view !== "all" || album) return;
+    let cancelled = false;
+    setLoadingMore(true);
+    void fetchPage("all", null).then((data) => {
+      if (cancelled) return;
+      setAlbum(data ? { photos: data.photos, cursor: data.nextCursor } : { photos: [], cursor: null });
+      setLoadingMore(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [album, event.slug, view]);
 
   const merge = (list: PhotoDto[], more: PhotoDto[]) => [...list, ...more.filter((p) => !list.some((q) => q.id === p.id))];
 
@@ -165,9 +179,9 @@ export function GuestApp({ event, guestName, initialPhotos, initialCursor, close
             role="tabs"
             name={t("guest.albumTitle")}
             value={view}
-            options={["mine", "all"] as const}
-            onChange={showView}
-            label={(v) => (v === "mine" ? t("guest.yourPhotos") : t("guest.albumTitle"))}
+             options={["all", "mine"] as const}
+             onChange={showView}
+             label={(v) => (v === "mine" ? t("guest.yourPhotos") : t("guest.albumTitle"))}
           />
          )}
 
@@ -178,7 +192,7 @@ export function GuestApp({ event, guestName, initialPhotos, initialCursor, close
           <EmptyState>{view === "all" ? (loadingMore ? t("common.loading") : t("guest.emptyAlbum")) : t("guest.emptyMine")}</EmptyState>
         ) : (
           <>
-             {layout === "grid" ? <PhotoGrid photos={shown} onOpen={setOpen} /> : <PhotoStrip photos={shown} onOpen={setOpen} />}
+             {layout === "grid" ? <PhotoGrid photos={shown} onOpen={setOpen} showGuestName /> : <PhotoStrip photos={shown} onOpen={setOpen} />}
             {view === "mine" && <p className="text-sm text-ink-muted">{t("guest.deleteHint")}</p>}
           </>
         )}

@@ -32,7 +32,7 @@ export function SegmentedControl<T extends string>({ value, options, onChange, l
             {...(tabs ? { "aria-selected": active } : { "aria-checked": active })}
             onClick={() => onChange(option)}
             className={cn(
-              "flex-1 shrink-0 rounded-md px-3 py-1.5 text-sm whitespace-nowrap transition-colors",
+              "flex-1 shrink-0 rounded-md px-3 py-1.5 text-center text-sm leading-tight whitespace-normal transition-colors",
               active ? "bg-surface font-medium text-ink shadow-sm" : "text-ink-muted hover:text-ink",
             )}
           >

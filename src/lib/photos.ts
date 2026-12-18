@@ -28,7 +28,7 @@ export interface PhotoDto {
   duplicateOf?: string | null;
 }
 
-function exifDate(value: unknown): string | null {
+function exifDate(value: unknown, offset?: unknown): string | null {
   const date = value instanceof Date
     ? value
     : typeof value === "number" && Number.isFinite(value)
@@ -36,7 +36,13 @@ function exifDate(value: unknown): string | null {
       : typeof value === "string"
         ? new Date(value.replace(/^(\d{4}):(\d{2}):(\d{2})[ T]/, "$1-$2-$3T"))
         : null;
-  return date && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
+  if (!date || Number.isNaN(date.getTime())) return null;
+  if (typeof offset === "string" && /^[-+]\d{2}:\d{2}$/.test(offset)) {
+    const local = date.toISOString().replace(/\.\d{3}Z$/, "");
+    const corrected = new Date(`${local}${offset}`);
+    if (!Number.isNaN(corrected.getTime())) return corrected.toISOString();
+  }
+  return date.toISOString();
 }
 
 /**
@@ -49,7 +55,7 @@ export function toPhotoDto(photo: PhotoRow, viewer: Pick<Viewer, "admin" | "gues
     try {
       const metadata = JSON.parse(photo.exif) as Record<string, unknown>;
       const value = metadata.DateTimeOriginal ?? metadata.CreateDate ?? metadata.DateTimeDigitized;
-      takenAt = exifDate(value);
+      takenAt = exifDate(value, metadata.OffsetTimeOriginal ?? metadata.OffsetTime);
     } catch {
       // Ignore malformed optional metadata.
     }

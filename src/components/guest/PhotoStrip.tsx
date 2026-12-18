@@ -61,7 +61,8 @@ export function PhotoStrip({ photos, onOpen }: { photos: PhotoDto[]; onOpen: (in
       </ul>
       {activePhoto && activeDate && !Number.isNaN(activeDate.getTime()) && (
         <p className="text-center text-sm text-ink-muted">
-          {activePhoto.guestName ?? t("admin.anonymous")} · {dateLabel}: {activeDate.toLocaleString()}
+          {activePhoto.guestName ?? t("admin.anonymous")} · {dateLabel}: {activeDate.toLocaleDateString()},<br />
+          {activeDate.toLocaleTimeString()}
         </p>
       )}
       <p className="text-center text-xs text-ink-muted">Use ← → to browse · Enter to open</p>
